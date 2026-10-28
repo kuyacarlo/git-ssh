@@ -20,7 +20,10 @@ func TestCLIUseTarget(t *testing.T) {
 	}
 	// tests may run from module root
 	bin := filepath.Join(t.TempDir(), "git-ssh")
-	build := exec.Command("go", "build", "-o", bin, ".")
+	// -buildvcs=false: VCS stamping can fail in sandboxes/worktrees where the
+	// git directory lives outside the module root (exit status 128 from the
+	// internal git invocation), which has nothing to do with this test.
+	build := exec.Command("go", "build", "-buildvcs=false", "-o", bin, ".")
 	build.Dir = root
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
