@@ -77,6 +77,12 @@ func EnsureIncludeLine() error {
 	return os.WriteFile(sshConfig, []byte(b.String()), 0o600) //nolint:gosec
 }
 
+// HasIncludeLine reports whether an ~/.ssh/config body already contains the
+// managed `Include ~/.ssh/git-ssh.d/*.conf` directive.
+func HasIncludeLine(body string) bool {
+	return hasInclude(body, includeGlob)
+}
+
 func hasInclude(body, glob string) bool {
 	for _, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -132,11 +138,8 @@ func WriteProfile(name string, profile config.Profile) error {
 	b.WriteString(identity)
 	b.WriteString("\n")
 
-	alias := strings.TrimSpace(profile.HostAlias)
-	if alias == "" {
-		alias = "git-ssh." + sanitize(name)
-	}
-	if alias != "" && !strings.EqualFold(alias, remoteHost) {
+	alias := HostAliasFor(name, profile, remoteHost)
+	if alias != "" {
 		b.WriteString("\n")
 		b.WriteString("Host ")
 		b.WriteString(alias)
@@ -168,7 +171,10 @@ func WriteProfile(name string, profile config.Profile) error {
 		}
 	}
 
-	path := filepath.Join(dir, sanitize(name)+".conf")
+	path := FragmentPath(name)
+	if path == "" {
+		return fmt.Errorf("unable to resolve fragment path for %q", name)
+	}
 	return os.WriteFile(path, []byte(b.String()), 0o600) //nolint:gosec
 }
 
@@ -178,7 +184,7 @@ func RemoveProfile(name string) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, sanitize(name)+".conf")
+	path := filepath.Join(dir, FragmentName(name)+".conf")
 	err = os.Remove(path)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -186,8 +192,32 @@ func RemoveProfile(name string) error {
 	return nil
 }
 
-func sanitize(name string) string {
+// FragmentName maps a profile name to its fragment base name.
+func FragmentName(name string) string {
 	name = strings.TrimSpace(name)
 	replacer := strings.NewReplacer("/", "-", "\\", "-", " ", "-", "..", ".")
 	return replacer.Replace(name)
+}
+
+// FragmentPath returns ~/.ssh/git-ssh.d/<name>.conf, or "" on error.
+func FragmentPath(name string) string {
+	dir, err := Dir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, FragmentName(name)+".conf")
+}
+
+// HostAliasFor returns the Host alias a profile fragment declares, or "" when
+// the profile would not get a Host block (alias equal to the remote host).
+// remoteHost must already be resolved (e.g. via Config.EffectiveRemoteHost).
+func HostAliasFor(name string, profile config.Profile, remoteHost string) string {
+	alias := strings.TrimSpace(profile.HostAlias)
+	if alias == "" {
+		alias = "git-ssh." + FragmentName(name)
+	}
+	if strings.EqualFold(alias, remoteHost) {
+		return ""
+	}
+	return alias
 }

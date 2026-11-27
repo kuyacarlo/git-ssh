@@ -105,6 +105,7 @@ func New() *Root {
 		r.cloneCmd(),
 		r.unuseCmd(),
 		r.currentCmd(),
+		r.doctorCmd(),
 		r.exportCmd(),
 		r.importCmd(),
 		r.backupCmd(),

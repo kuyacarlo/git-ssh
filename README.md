@@ -75,6 +75,7 @@ Markers in a repo: `current-profile.ssh` (git-ssh) pairs with `current-profile.n
 | `git-ssh clone [profile] [repo\|…] [dir]` | Clone with the profile key |
 | `git-ssh unuse` | Clear git-ssh settings from this repo |
 | `git-ssh current` | Show active profile (`default` if none) |
+| `git-ssh doctor` | Check install health (keys, include line, fragments, repo state) |
 | `git-ssh export` / `import` | Profile JSON |
 | `git-ssh backup` / `restore` | Sidecar backup |
 | `git-ssh completion …` | Shell completion |

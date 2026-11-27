@@ -176,3 +176,43 @@ func TestUseAndCurrentInRepo(t *testing.T) {
 	is.NoErr(root.Command.Execute())
 	is.Equal(strings.TrimSpace(out.String()), "alice")
 }
+
+func TestDoctorCommand(t *testing.T) {
+	is := is.New(t)
+	withTestHome(t)
+
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	key := writeTestKey(t, t.TempDir())
+
+	run := func(args ...string) (string, error) {
+		root := New()
+		out := &bytes.Buffer{}
+		errBuf := &bytes.Buffer{}
+		root.SetOut(out)
+		root.SetErr(errBuf)
+		root.SetArgs(append([]string{"-c", cfg}, args...))
+		err := root.Command.Execute()
+		return out.String() + errBuf.String(), err
+	}
+
+	// No profiles yet: doctor fails.
+	out, err := run("doctor")
+	is.True(err != nil)
+	is.True(strings.Contains(out, "no profiles configured"))
+
+	out, err = run("add", "alice", "--identity", key, "--github-user", "alice")
+	is.NoErr(err)
+
+	// Healthy install: all ok (non-repo dir assumed; cwd may be a repo in CI
+	// but repo checks only add findings, never fail on a clean repo).
+	out, err = run("doctor")
+	is.NoErr(err)
+	is.True(strings.Contains(out, "ok,"))
+	is.True(strings.Contains(out, "identity:alice"))
+
+	// Break the identity file: doctor must fail.
+	is.NoErr(os.Remove(key))
+	out, err = run("doctor")
+	is.True(err != nil)
+	is.True(strings.Contains(out, "identity file missing"))
+}
